@@ -435,6 +435,7 @@ function ensureMe(coord,heading){
     meMarker=new maplibregl.Marker({element:el,rotationAlignment:'map'}).setLngLat(coord).addTo(map);
   }else meMarker.setLngLat(coord);
   if(heading!=null&&!isNaN(heading))meMarker.setRotation(heading);
+  try{meMarker.getElement().style.display=(mode==='idle')?'':'none';}catch(e){}
 }
 function locate(silent){
   return new Promise(res=>{
@@ -488,10 +489,25 @@ function updateNav(pos,heading,speedKmh){
   $('navSub').textContent=`${fmtDist(rem.d)} · chegada ${etaStr(rem.t)}`;
   if(destination&&haversine(pos,destination.coord)<25)arrive();
 }
-function camPad(){let h=600;try{h=map.getCanvas().clientHeight||600;}catch(e){}return {top:Math.round(h*0.46),bottom:0,left:0,right:0};}
+function offsetLngLat(lon,lat,bearingDeg,distM){
+  const R=6371000,br=bearingDeg*Math.PI/180,lat1=lat*Math.PI/180,lon1=lon*Math.PI/180,dr=distM/R;
+  const lat2=Math.asin(Math.sin(lat1)*Math.cos(dr)+Math.cos(lat1)*Math.sin(dr)*Math.cos(br));
+  const lon2=lon1+Math.atan2(Math.sin(br)*Math.sin(dr)*Math.cos(lat1),Math.cos(dr)-Math.sin(lat1)*Math.sin(lat2));
+  return [lon2*180/Math.PI,lat2*180/Math.PI];
+}
+// câmera em 1ª pessoa, dentro do carro, rente ao chão (câmera livre do MapLibre)
 function driveCamera(pos,heading,instant){
-  const opt={center:pos,bearing:heading,pitch:84,zoom:18.1,padding:camPad()};
-  if(instant)map.jumpTo(opt);else map.easeTo({...opt,duration:900,essential:true});
+  try{
+    const back=offsetLngLat(pos[0],pos[1],(heading+180)%360,8); // 8m atrás do carro
+    const cam=map.getFreeCameraOptions();
+    cam.position=maplibregl.MercatorCoordinate.fromLngLat({lng:back[0],lat:back[1]},4.2); // ~4m de altura (olhos do motorista)
+    const look=offsetLngLat(pos[0],pos[1],heading,55); // olha 55m à frente na rua
+    cam.lookAtPoint({lng:look[0],lat:look[1]});
+    map.setFreeCameraOptions(cam);
+  }catch(e){
+    const opt={center:pos,bearing:heading,pitch:84,zoom:18.1};
+    if(instant)map.jumpTo(opt);else map.easeTo({...opt,duration:900,essential:true});
+  }
 }
 function startNavUI(){$('route').style.display='none';$('nav').style.display='block';$('top').style.display='none';$('ctrls').style.display='none';curIdx=1;lastSpoken=-1;}
 function endNavUI(){$('nav').style.display='none';$('top').style.display='block';$('ctrls').style.display='flex';map.easeTo({pitch:55,zoom:15,padding:{top:0,bottom:0,left:0,right:0},duration:900});}
