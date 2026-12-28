@@ -242,13 +242,8 @@ document.addEventListener('pointerdown',welcome);
 
 /* ---------- 3D layers ---------- */
 function applyCustomLayers(){
-  // terrain
-  try{
-    if(!map.getSource('dem')){
-      map.addSource('dem',{type:'raster-dem',tiles:['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'],encoding:'terrarium',tileSize:256,maxzoom:14});
-    }
-    map.setTerrain({source:'dem',exaggeration:1.25});
-  }catch(e){}
+  // terreno desligado: com pitch alto o relevo buga os prédios 3D (afundam/somem)
+  try{ if(map.getTerrain && map.getTerrain()) map.setTerrain(null); }catch(e){}
   try{map.setSky({'sky-color':'#0a1a2e','sky-horizon-blend':0.5,'horizon-color':'#15324d','horizon-fog-blend':0.6,'fog-color':'#0b1420','fog-ground-blend':0.4});}catch(e){}
   const hasVec=map.getSource('openmaptiles');
   // dark neon theme (vector styles only)
@@ -259,10 +254,11 @@ function applyCustomLayers(){
       let lbl;for(const l of map.getStyle().layers){if(l.type==='symbol'&&l.layout&&l.layout['text-field']){lbl=l.id;break;}}
       map.addLayer({id:'c3d',source:'openmaptiles','source-layer':'building',type:'fill-extrusion',minzoom:13,
         paint:{
-          'fill-extrusion-color':['interpolate',['linear'],['get','render_height'],0,'#0e2a3e',25,'#15506b',70,'#1f88a8',160,'#2bd4ff'],
-          'fill-extrusion-height':['interpolate',['linear'],['zoom'],13,0,15.5,['get','render_height']],
-          'fill-extrusion-base':['get','render_min_height'],
-          'fill-extrusion-opacity':0.95
+          'fill-extrusion-color':['interpolate',['linear'],['coalesce',['get','render_height'],6],0,'#13415e',20,'#1b6f8f',60,'#27a7c9',140,'#43e3ff'],
+          'fill-extrusion-height':['interpolate',['linear'],['zoom'],13,0,15.5,['max',['coalesce',['get','render_height'],6],6]],
+          'fill-extrusion-base':['coalesce',['get','render_min_height'],0],
+          'fill-extrusion-opacity':1,
+          'fill-extrusion-vertical-gradient':true
         }},lbl);
     }
   }catch(e){}
@@ -492,9 +488,9 @@ function updateNav(pos,heading,speedKmh){
   $('navSub').textContent=`${fmtDist(rem.d)} · chegada ${etaStr(rem.t)}`;
   if(destination&&haversine(pos,destination.coord)<25)arrive();
 }
-function camPad(){let h=600;try{h=map.getCanvas().clientHeight||600;}catch(e){}return {top:Math.round(h*0.60),bottom:0,left:0,right:0};}
+function camPad(){let h=600;try{h=map.getCanvas().clientHeight||600;}catch(e){}return {top:Math.round(h*0.56),bottom:0,left:0,right:0};}
 function driveCamera(pos,heading,instant){
-  const opt={center:pos,bearing:heading,pitch:80,zoom:18.4,padding:camPad()};
+  const opt={center:pos,bearing:heading,pitch:72,zoom:17.9,padding:camPad()};
   if(instant)map.jumpTo(opt);else map.easeTo({...opt,duration:900,essential:true});
 }
 function startNavUI(){$('route').style.display='none';$('nav').style.display='block';$('top').style.display='none';$('ctrls').style.display='none';curIdx=1;lastSpoken=-1;}
