@@ -488,9 +488,9 @@ function updateNav(pos,heading,speedKmh){
   $('navSub').textContent=`${fmtDist(rem.d)} · chegada ${etaStr(rem.t)}`;
   if(destination&&haversine(pos,destination.coord)<25)arrive();
 }
-function camPad(){let h=600;try{h=map.getCanvas().clientHeight||600;}catch(e){}return {top:Math.round(h*0.58),bottom:0,left:0,right:0};}
+function camPad(){let h=600;try{h=map.getCanvas().clientHeight||600;}catch(e){}return {top:Math.round(h*0.46),bottom:0,left:0,right:0};}
 function driveCamera(pos,heading,instant){
-  const opt={center:pos,bearing:heading,pitch:76,zoom:18.3,padding:camPad()};
+  const opt={center:pos,bearing:heading,pitch:84,zoom:18.1,padding:camPad()};
   if(instant)map.jumpTo(opt);else map.easeTo({...opt,duration:900,essential:true});
 }
 function startNavUI(){$('route').style.display='none';$('nav').style.display='block';$('top').style.display='none';$('ctrls').style.display='none';curIdx=1;lastSpoken=-1;}
