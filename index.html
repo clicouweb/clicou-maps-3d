@@ -492,19 +492,20 @@ function updateNav(pos,heading,speedKmh){
   $('navSub').textContent=`${fmtDist(rem.d)} · chegada ${etaStr(rem.t)}`;
   if(destination&&haversine(pos,destination.coord)<25)arrive();
 }
+function camPad(){let h=600;try{h=map.getCanvas().clientHeight||600;}catch(e){}return {top:Math.round(h*0.52),bottom:0,left:0,right:0};}
 function driveCamera(pos,heading,instant){
-  const opt={center:pos,bearing:heading,pitch:66,zoom:17.6};
-  if(instant)map.jumpTo(opt);else map.easeTo({...opt,duration:1000,essential:true});
+  const opt={center:pos,bearing:heading,pitch:62,zoom:17.6,padding:camPad()};
+  if(instant)map.jumpTo(opt);else map.easeTo({...opt,duration:900,essential:true});
 }
 function startNavUI(){$('route').style.display='none';$('nav').style.display='block';$('top').style.display='none';$('ctrls').style.display='none';curIdx=1;lastSpoken=-1;}
-function endNavUI(){$('nav').style.display='none';$('top').style.display='block';$('ctrls').style.display='flex';map.easeTo({pitch:55,zoom:15,duration:900});}
+function endNavUI(){$('nav').style.display='none';$('top').style.display='block';$('ctrls').style.display='flex';map.easeTo({pitch:55,zoom:15,padding:{top:0,bottom:0,left:0,right:0},duration:900});}
 function arrive(){speak('Você chegou ao seu destino. Boa viagem!');toast('🏁 Você chegou ao destino!',3500);stopNav();}
 
 $('startBtn').onclick=()=>{
   if(!navSteps.length)return;
   if(!navigator.geolocation){toast('Sem GPS: use o modo Simular para demonstrar.');return;}
   speak('Iniciando navegação.');startNavUI();mode='nav';
-  if(origin)driveCamera(origin,map.getBearing(),true);
+  if(origin){const cc=lastRoute&&lastRoute.coordinates;const ihd=cc&&cc.length>1?bearing(cc[0],cc[1]):map.getBearing();ensureMe(origin,ihd);driveCamera(origin,ihd,false);}
   watchId=navigator.geolocation.watchPosition(p=>{
     const pos=[p.coords.longitude,p.coords.latitude];origin=pos;
     const hd=(p.coords.heading!=null&&!isNaN(p.coords.heading))?p.coords.heading:map.getBearing();
@@ -519,10 +520,14 @@ $('simBtn').onclick=()=>{
   speak('Iniciando simulação do percurso.');startNavUI();mode='sim';
   const coords=lastRoute.coordinates;
   const cum=[0];for(let i=1;i<coords.length;i++)cum.push(cum[i-1]+haversine(coords[i-1],coords[i]));
-  const total=cum[cum.length-1];let dist=0,last=performance.now();const speed=18; // ~65 km/h
+  const total=cum[cum.length-1];let dist=0,last=performance.now();const speed=16; // ~58 km/h
+  // intro: coloca o ponteiro na rua e a câmera atrás, olhando a via à frente
+  const h0=bearing(coords[0],coords[1]||coords[0]);
+  ensureMe(coords[0],h0);
+  driveCamera(coords[0],h0,false);
   function frame(now){
     const dt=Math.min(0.1,(now-last)/1000);last=now;dist+=speed*dt;
-    if(dist>=total){const end=coords[coords.length-1];updateNav(end,bearing(coords[coords.length-2],end),0);return;}
+    if(dist>=total){const end=coords[coords.length-1];updateNav(end,bearing(coords[coords.length-2]||end,end),0);return;}
     let i=1;while(i<cum.length&&cum[i]<dist)i++;
     const seg=(dist-cum[i-1])/Math.max(1,(cum[i]-cum[i-1]));
     const a=coords[i-1],b=coords[i];
@@ -531,7 +536,7 @@ $('simBtn').onclick=()=>{
     updateNav(pos,hd,speed*3.6);driveCamera(pos,hd,true);
     simRAF=requestAnimationFrame(frame);
   }
-  simRAF=requestAnimationFrame(frame);
+  setTimeout(()=>{last=performance.now();simRAF=requestAnimationFrame(frame);},1000);
 };
 
 /* ---------- stop nav ---------- */
